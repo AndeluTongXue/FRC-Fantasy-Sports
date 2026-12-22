@@ -2,6 +2,10 @@
 # Get a TBA key at https://www.thebluealliance.com/account
 TBA_API_KEY=your-tba-read-api-key-here
 
+# Draft pricing: Match13 xP. Create a key on an account at https://www.match13.com — the
+# admin "Re-price from Match13" job is the only thing that uses it.
+MATCH13_API_KEY=m13_live_your_key_here
+
 # Account email (confirmation + password reset). Leave RESEND_API_KEY unset locally and the
 # mail is captured in D1 instead of sent, readable at /api/auth/dev/outbox?email=...
 # EMAIL_DEV_OUTBOX switches that route on, and belongs in .dev.vars only — on a deploy it

@@ -16,7 +16,7 @@ everything, and a Durable Object runs each live draft room.
 | Database | Cloudflare D1 (SQLite) |
 | Live draft | Durable Object per league, WebSockets + alarms for the pick clock |
 | Team data | The Blue Alliance API (in-season results) |
-| Draft pricing | Statbotics EPA from the prior season, cached once into D1 |
+| Draft pricing | Match13 xP from the prior season, cached once into D1 |
 
 ## How the game works
 
@@ -51,11 +51,11 @@ and nothing records who had queued it.
 Deliberately not included: skipping a manager's pick outright. It permanently costs them a
 roster slot, and drafting for them covers the same situation without the collateral damage.
 
-**Finding teams to draft** — the pool list sorts by EPA (default), price ascending or
+**Finding teams to draft** — the pool list sorts by xP (default), price ascending or
 descending, or team number, and can be capped at what the manager can actually spend right
 now or trimmed of teams they've already queued. Sorting and the price ceiling are applied in
 SQL rather than to the page the client already holds: a season pool is 3000+ teams against a
-page of 80, so filtering client-side would answer "the cheapest of the highest-EPA 80"
+page of 80, so filtering client-side would answer "the cheapest of the highest-xP 80"
 instead of "the cheapest". `sort` lands in the SQL string, so it's whitelisted, not
 interpolated. Hiding queued teams is the one client-side filter — it only ever removes rows
 the server already sent.
@@ -85,27 +85,28 @@ the commissioner can still start early regardless, which supersedes the schedule
 scheduled time arrives without at least 2 owners in the league, the schedule is cancelled
 (not retried) and the draft stays in manual-start mode.
 
-**Pricing** — teams are priced from a Statbotics final EPA percentile on a continuous
+**Pricing** — teams are priced from a Match13 final xP percentile on a continuous
 curve ($5–$75: `price = 5 + 70 × (1 − (1 − percentile)^0.4)`, rounded to the nearest
-dollar), so two teams a hair apart in EPA land on distinct — if close — prices instead of
+dollar), so two teams a hair apart in xP land on distinct — if close — prices instead of
 being bucketed onto the same number. Still steep at the top: only a true handful of elite
 teams pull away toward $75. See `priceForPercentile` in
-[`src/server/lib/statbotics.ts`](src/server/lib/statbotics.ts). Prices are cached
-permanently in D1 (rows are keyed by the literal EPA year fetched, so multiple years can
-be cached at once without clobbering each other). Statbotics is read only by this one
-job — its frequent outages never affect a draft or in-season scoring — and teams with no
-cached EPA (rookies) fall back to $10.
+[`src/server/lib/match13.ts`](src/server/lib/match13.ts). Prices are cached
+permanently in D1 (rows are keyed by the literal xP year fetched, so multiple years can
+be cached at once without clobbering each other). Match13 is read only by this one
+job — its outages never affect a draft or in-season scoring — and teams with no
+cached xP (rookies) fall back to $10.
 
 Which year a league prices from depends on the *season* it drafts for, not the calendar
-year: a league drafting for a season still in progress uses last year's final EPA, since
+year: a league drafting for a season still in progress uses last year's final xP, since
 this year's isn't complete yet. The one exception is a single-event league tied to an
 **Offseason** event (Chezy Champs, IRI, etc.) — those happen after the season has fully
-concluded, so that season's own EPA is both final and far more current than reaching back
+concluded, so that season's own xP is both final and far more current than reaching back
 a year. See `pricingYearForLeague` in [`src/server/lib/pricing.ts`](src/server/lib/pricing.ts).
-The "Re-price from Statbotics" button on the Teams page (admin-only) defaults to last
+The "Re-price from Match13" button on the Teams page (admin-only) defaults to last
 year; enter the current season in its year field once it's over to price offseason-event
 leagues from it instead — same thing as `POST /api/admin/price-teams?year=`, which it
-calls.
+calls. The job needs a Match13 API key (`MATCH13_API_KEY`); its rate limits are per
+account, and a season is a handful of 1000-team pages.
 
 **Minimum cap** — league creation (and the pre-draft budget editor) suggest a starting
 salary cap: the smallest cap that's *guaranteed* safe, no matter how the draft unfolds.
@@ -135,7 +136,7 @@ price data to judge against the check stands down rather than blocking. See
 **Recommended cap** — shown next to the minimum, and usually the one to take. The minimum
 only keeps a draft from stranding someone; at a season league's minimum of $30 that means
 six robots scraped off the bottom of a 3000+ team pool. The recommendation aims at a draft
-worth playing instead. Price tracks EPA, so "best available" and "priciest available" are
+worth playing instead. Price tracks xP, so "best available" and "priciest available" are
 the same pick, and the teams that actually get drafted are the top `maxMembers × rosterSize`
 of the pool. Dealing those out in the real snake order gives every seat a bundle, and the
 recommendation is whatever the priciest seat's bundle costs: enough that **no draft position
@@ -192,7 +193,7 @@ again under a new email.
 
 ## Accounts and rate limits
 
-**Admins** — `/api/admin/*` (the TBA and Statbotics sync jobs) is admin-only. Those jobs
+**Admins** — `/api/admin/*` (the TBA and Match13 sync jobs) is admin-only. Those jobs
 spend our third-party API quota, so being signed in isn't enough: an account needs
 `users.is_admin`, which is set directly in D1 and deliberately has no API or UI for
 granting it. That avoids the usual "first account to sign up becomes admin" race on a
@@ -224,23 +225,16 @@ client be replayed at ours.
 With `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET` unset the button is hidden and both routes
 404, so the app runs fine without them.
 
-**Email confirmation** — signing up with a password mails a confirmation link and leaves the account
-*unconfirmed*. You're signed in straight away and can browse teams, events and any league
-you're already in, but creating or joining a league is blocked until you click the link —
-those are the actions that put your address in front of other people. A banner across the
-top says so and can resend the link. Accounts that predate this were grandfathered in as
-confirmed: they signed up when no confirmation existed, and locking them out of leagues
-they already run would be the worse outcome.
+**Email confirmation** — signing up with a password mails a confirmation link, but it is
+optional. You're signed in straight away and can create and join leagues without clicking it;
+nothing in the app is gated on the address being verified. The link is still sent (and
+Google sign-in and password reset both mark the address confirmed) for accounts that want it
+on record, but an unconfirmed account has the same access as a confirmed one.
 
 `GET /api/auth/providers` reports what this particular deploy can actually do, and the
 sign-in pages hide what it can't: no OAuth client, no Google button; no way to deliver
 email, no "Forgot your password?" link, and `forgot-password` answers 503 rather than the
 usual generic success — that message would be a promise the deploy can't keep.
-
-The gate only stands where a link can actually be delivered — a provider configured, or the
-development outbox switched on. With neither, it degrades to the banner, because enforcing
-it would lock every new account out of leagues forever waiting on a link that was never
-going to arrive. See `canDeliverEmail` in [`src/server/lib/email.ts`](src/server/lib/email.ts).
 
 **Password reset** — `POST /api/auth/forgot-password` mails a link, and answers identically
 whether or not the address has an account, so it can't be used to test which addresses are
@@ -284,7 +278,7 @@ cached data regardless, so the cooldown only delays a manual nudge.
 
 ```bash
 npm install
-cp .dev.vars.example .dev.vars   # add your TBA key from thebluealliance.com/account
+cp .dev.vars.example .dev.vars   # add your TBA key and Match13 API key
 npm run db:migrate:local
 npm run dev
 ```
@@ -302,7 +296,7 @@ npx wrangler d1 execute frc-fantasy-db --local \
 ```
 
 Reload the app and seed — each of these is also a button on the Teams or Events page for
-an admin account ("Sync from TBA" on both; "Re-price from Statbotics" on Teams only):
+an admin account ("Sync from TBA" on both; "Re-price from Match13" on Teams only):
 
 ```bash
 curl -b cookies.txt -X POST http://localhost:5173/api/admin/sync/teams
@@ -327,7 +321,7 @@ nowhere else — on a deploy it would hand anyone a reset link for any address.
 ## Tests
 
 These scripts drive the real API and WebSocket draft against a running dev server. They all
-sign accounts up, and league routes need a confirmed address, so the dev server needs
+sign accounts up, and the email tests read the links they're mailed, so the dev server needs
 `EMAIL_DEV_OUTBOX=1` and no `RESEND_API_KEY` — the scripts read each confirmation link back
 out of the outbox ([`scripts/lib/confirm-email.mjs`](scripts/lib/confirm-email.mjs)).
 
@@ -341,7 +335,7 @@ node scripts/leave-league-smoke.mjs  # leaving pre-draft, commissioner transfer,
 node scripts/ban-league-smoke.mjs    # commissioner-only ban/unban, kick + rejoin block, self-ban refused, post-draft lock
 node scripts/hardening-smoke.mjs    # admin-only sync routes, failed-sign-in lockout, refresh-scores cooldown
 node scripts/schedule-draft-smoke.mjs # scheduling at creation/after, edit/cancel, permissions, real auto-start
-node scripts/auth-email-smoke.mjs    # confirmation gating, single-use links, reset + session invalidation, no address enumeration
+node scripts/auth-email-smoke.mjs    # confirmation links, single-use links, reset + session invalidation, no address enumeration
 node scripts/google-oauth-smoke.mjs  # PKCE/state on the way out, every callback refusal on the way back
 node scripts/pool-smoke.mjs          # pool sorting, the price ceiling, and that both are applied in SQL
 node scripts/draft-queue-smoke.mjs   # queue privacy/validation, and an expired clock drafting from the queue
@@ -372,6 +366,7 @@ if this grows.
 npx wrangler d1 create frc-fantasy-db      # put the returned database_id in wrangler.jsonc
 npm run db:migrate:remote
 npx wrangler secret put TBA_API_KEY
+npx wrangler secret put MATCH13_API_KEY      # draft pricing; create a key at match13.com
 npx wrangler secret put RESEND_API_KEY       # account email, optional; see "Accounts and rate limits"
 npx wrangler secret put GOOGLE_CLIENT_SECRET # Google sign-in, optional
 npm run deploy
@@ -382,8 +377,8 @@ and the OAuth redirect URI are both built from it. `GOOGLE_CLIENT_ID` goes there
 not a secret; it travels in the redirect URL), and the OAuth client needs
 `<APP_URL>/api/auth/google/callback` on its authorized redirect list, matching exactly.
 `EMAIL_FROM` needs an address on a domain verified with Resend. Without `RESEND_API_KEY` the app still runs,
-but confirmation and reset mail is dropped (with a warning in the logs) rather than stored
-— so nobody new can create or join a league.
+but confirmation and reset mail is dropped (with a warning in the logs) rather than stored —
+sign-ups still work, since nothing is gated on confirming an address.
 
 Then sign up on the deployed app and promote that account, so it can run the sync jobs:
 

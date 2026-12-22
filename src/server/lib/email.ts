@@ -45,11 +45,10 @@ export async function sendEmail(env: Env, email: Email): Promise<void> {
 export class EmailError extends Error {}
 
 /**
- * Whether a confirmation link can actually reach someone. True with a provider configured,
- * and true in development, where the mail is captured and readable from the dev outbox — in
- * both cases a link is obtainable. False means the email confirmation gate has to stand
- * down: enforcing it would lock every new account out of leagues forever, waiting on a link
- * that was never going to arrive.
+ * Whether mail can actually reach someone. True with a provider configured, and true in
+ * development, where the mail is captured and readable from the dev outbox. Nothing is
+ * gated on confirmation any more; this now only decides whether the app advertises
+ * password reset (and whether `forgot-password` answers with a generic success or a 503).
  */
 export function canDeliverEmail(env: Env): boolean {
   return Boolean(env.RESEND_API_KEY) || env.EMAIL_DEV_OUTBOX === "1";
@@ -80,7 +79,7 @@ export function verificationEmail(to: string, displayName: string, link: string)
     body: [
       `Hi ${displayName},`,
       "",
-      "Confirm this address to start creating and joining leagues:",
+      "Confirm this address to mark it verified on your account:",
       link,
       "",
       "The link is good for 24 hours. If you didn't sign up for FRC Fantasy, ignore this email.",

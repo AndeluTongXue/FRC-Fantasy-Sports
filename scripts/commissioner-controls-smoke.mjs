@@ -197,7 +197,7 @@ console.log("\nAutodraft takes from the on-clock manager's queue, not the commis
 const current = bossSocket.state().currentUserId;
 const currentCookie = current === boss.user.id ? boss.cookie : member.cookie;
 
-// A no-EPA team is exactly what the `bestAvailable` fallback would take last, so if autopick
+// A no-xP team is exactly what the `bestAvailable` fallback would take last, so if autopick
 // lands on it we know the queue drove the decision rather than the fallback agreeing by luck.
 const wholePool = (await api(currentCookie, `/api/leagues/${league.id}/pool?limit=200`)).body.teams;
 const fallbackFavourite = wholePool[0];

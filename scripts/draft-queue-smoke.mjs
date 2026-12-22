@@ -100,7 +100,7 @@ await api(bob.cookie, "/api/leagues/join", {
   body: JSON.stringify({ inviteCode: league.inviteCode }),
 });
 
-// The pool is ordered by EPA descending, so the last entries have no EPA at all — exactly
+// The pool is ordered by xP descending, so the last entries have no xP at all — exactly
 // the teams the `bestAvailable` fallback would take last. Queueing one of those makes the
 // difference between "the queue was used" and "the fallback happened to agree" unambiguous.
 const pool = (await api(alice.cookie, `/api/leagues/${league.id}/pool?limit=200`)).body.teams;
@@ -175,7 +175,7 @@ check(
   `took ${autoPick.teamKey.replace("frc", "")}, queued ${expected.teamNumber}`,
 );
 check(
-  "not the highest-EPA team the fallback would have taken",
+  "not the highest-xP team the fallback would have taken",
   autoPick.teamKey !== fallbackFavourite.teamKey,
   `fallback favourite was ${fallbackFavourite.teamNumber}`,
 );
@@ -200,7 +200,7 @@ while ((aliceSocket.state()?.status ?? "") === "active" && guard++ < 12) {
   const current = state.currentUserId;
   const socket = current === alice.user.id ? aliceSocket : bobSocket;
   const cookie = current === alice.user.id ? alice.cookie : bob.cookie;
-  // The pool endpoint returns the highest-EPA teams first, so its tail is not reliably the
+  // The pool endpoint returns the highest-xP teams first, so its tail is not reliably the
   // cheap end once picks have been made — sort by price rather than trusting the order.
   const options = (await api(cookie, `/api/leagues/${league.id}/pool?limit=200`)).body.teams;
   const cheapest = [...options].sort((a, b) => a.price - b.price)[0];

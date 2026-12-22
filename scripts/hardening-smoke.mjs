@@ -1,7 +1,7 @@
 /**
  * Verifies the three hardening rules:
  *   1. `/api/admin/*` is admin-only — a plain signed-in account gets 403 on every route
- *      (previously any signed-in account could trigger TBA/Statbotics syncs).
+ *      (previously any signed-in account could trigger TBA/Match13 syncs).
  *   2. Failed sign-ins are rate limited per email, and a correct password still works
  *      for an untouched account.
  *   3. `refresh-scores` is on a per-league cooldown, so members can't spam TBA.

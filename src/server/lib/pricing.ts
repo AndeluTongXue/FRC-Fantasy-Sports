@@ -1,5 +1,7 @@
 import { pickOwner } from "../../shared/types";
-import { DEFAULT_TEAM_PRICE } from "./statbotics";
+
+/** Fallback for teams with no cached rating (rookies, or a team that sat out the season). */
+export const DEFAULT_TEAM_PRICE = 10;
 
 /** TBA event_type for Offseason events (e.g. Chezy Champs, IRI). */
 const OFFSEASON_EVENT_TYPE = 99;
@@ -17,12 +19,12 @@ export interface LeaguePricingContext {
 }
 
 /**
- * Which cached EPA year a league should price its draft pool from.
+ * Which cached xP year a league should price its draft pool from.
  *
- * Normally that's the *previous* season's final EPA — the current season isn't over yet,
- * so its EPA is still incomplete and a poor stand-in for team strength. The one exception
+ * Normally that's the *previous* season's final xP — the current season isn't over yet,
+ * so its xP is still incomplete and a poor stand-in for team strength. The one exception
  * is a single-event league tied to an Offseason event (Chezy Champs, IRI, etc.): those
- * happen after the season has fully concluded, so that season's own EPA is both final and
+ * happen after the season has fully concluded, so that season's own xP is both final and
  * far more current than reaching back a year.
  */
 export async function pricingYearForLeague(db: D1Database, league: LeaguePricingContext): Promise<number> {
@@ -69,7 +71,7 @@ export interface MinimumCap {
  * What the priciest draft slot ends up paying when everyone just takes the best team still
  * on the board — the basis for the recommended cap.
  *
- * Price tracks EPA, so "best available" and "priciest available" are the same pick, which
+ * Price tracks xP, so "best available" and "priciest available" are the same pick, which
  * means the teams that actually get drafted are the top `maxMembers × rosterSize` of the
  * pool. Handing those out in the real snake order (the same `pickOwner` the draft room
  * advances turns with, so this can't drift from how a draft actually runs) gives each seat a

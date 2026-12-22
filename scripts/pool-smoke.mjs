@@ -3,7 +3,7 @@
  *
  * The point of doing this in SQL rather than over the rows the client already holds: a
  * season pool is 3000+ teams and the endpoint returns 80, so filtering client-side would
- * answer "the cheapest of the highest-EPA 80" instead of "the cheapest". These checks use a
+ * answer "the cheapest of the highest-xP 80" instead of "the cheapest". These checks use a
  * season league for exactly that reason — the ordering only proves anything when the pool is
  * far larger than the page.
  *
@@ -59,12 +59,12 @@ const league = (
 const pool = (qs) => api(owner.cookie, `/api/leagues/${league.id}/pool?${qs}`).then((r) => r.body.teams);
 
 console.log("Sorting is applied across the whole pool, not the returned page:");
-const byEpa = await pool("limit=40");
+const byXp = await pool("limit=40");
 const byPriceAsc = await pool("limit=40&sort=priceAsc");
 const byPriceDesc = await pool("limit=40&sort=priceDesc");
 const byNumber = await pool("limit=40&sort=number");
 
-check("default orders by EPA, descending", descending(byEpa.map((t) => t.epa ?? -Infinity)));
+check("default orders by xP, descending", descending(byXp.map((t) => t.xp ?? -Infinity)));
 check("priceAsc orders by price, ascending", ascending(byPriceAsc.map((t) => t.price)), byPriceAsc.slice(0, 3).map((t) => `$${t.price}`).join(" "));
 check("priceDesc orders by price, descending", descending(byPriceDesc.map((t) => t.price)), byPriceDesc.slice(0, 3).map((t) => `$${t.price}`).join(" "));
 check("number orders by team number, ascending", ascending(byNumber.map((t) => t.teamNumber)), byNumber.slice(0, 3).map((t) => t.teamNumber).join(" "));
@@ -74,7 +74,7 @@ check("number orders by team number, ascending", ascending(byNumber.map((t) => t
 const cheapest = byPriceAsc[0];
 check(
   "priceAsc surfaces a team the default page never returned",
-  !byEpa.some((t) => t.teamKey === cheapest.teamKey),
+  !byXp.some((t) => t.teamKey === cheapest.teamKey),
   `cheapest is ${cheapest.teamNumber} at $${cheapest.price}`,
 );
 
@@ -84,7 +84,7 @@ const ceiling = cheapest.price + 5;
 const capped = await pool(`limit=40&sort=priceDesc&maxPrice=${ceiling}`);
 check("nothing above the ceiling comes back", capped.every((t) => t.price <= ceiling), `max $${Math.max(...capped.map((t) => t.price))} vs ceiling $${ceiling}`);
 check(
-  "and it returns the most expensive teams within it, not the leftovers of an EPA page",
+  "and it returns the most expensive teams within it, not the leftovers of an xP page",
   capped.length > 0 && capped[0].price === Math.max(...capped.map((t) => t.price)),
   `top of the capped list is $${capped[0]?.price}`,
 );

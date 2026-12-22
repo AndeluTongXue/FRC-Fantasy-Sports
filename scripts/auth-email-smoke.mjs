@@ -82,12 +82,12 @@ const verifyMail = await linkFor(alice.email);
 check("a confirmation email was produced", verifyMail !== null, verifyMail?.subject ?? "none");
 check("it points at /verify-email", verifyMail?.url.includes("/verify-email?token=") === true, verifyMail?.url);
 
-console.log("An unconfirmed account is blocked from leagues but nothing else:");
-const blockedCreate = await createLeague(alice.cookie);
-check("creating a league is 403", blockedCreate.status === 403, `${blockedCreate.status} ${blockedCreate.body.error ?? ""}`);
+console.log("An unconfirmed account can use leagues like anyone else:");
+const openCreate = await createLeague(alice.cookie);
+check("an unconfirmed account can create a league", openCreate.status === 201, `${openCreate.status} ${openCreate.body.error ?? ""}`);
 
-const blockedJoin = await post("/api/leagues/join", { inviteCode: "NOPE12" }, alice.cookie);
-check("joining a league is 403", blockedJoin.status === 403, `${blockedJoin.status}`);
+const unknownJoin = await post("/api/leagues/join", { inviteCode: "NOPE12" }, alice.cookie);
+check("joining checks the invite code, not confirmation", unknownJoin.status === 404, `${unknownJoin.status}`);
 
 const listLeagues = await get("/api/leagues", alice.cookie);
 check("listing leagues still works", listLeagues.status === 200, `${listLeagues.status}`);
@@ -109,7 +109,7 @@ const meAfter = await get("/api/auth/me", alice.cookie);
 check("/auth/me now reports confirmed", meAfter.body.user?.emailVerified === true, `${meAfter.body.user?.emailVerified}`);
 
 const allowedCreate = await createLeague(alice.cookie);
-check("a confirmed account can create a league", allowedCreate.status === 201, `${allowedCreate.status} ${allowedCreate.body.error ?? ""}`);
+check("creating still works after confirming", allowedCreate.status === 201, `${allowedCreate.status} ${allowedCreate.body.error ?? ""}`);
 
 console.log("Resend issues a fresh link and retires the old one:");
 const bob = await signUp(`email-bob-${stamp}@example.com`);
