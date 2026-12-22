@@ -8,12 +8,11 @@ import {
 } from "../../shared/types";
 import type { ScoringConfig } from "../../shared/types";
 import type { AppContext } from "../lib/context";
-import { requireAuth, requireVerifiedEmail } from "../lib/context";
+import { requireAuth } from "../lib/context";
 import { seasonYear } from "../lib/env";
-import { MAX_SALARY_CAP, MIN_SALARY_CAP, minimumSalaryCap, pricingYearForLeague } from "../lib/pricing";
+import { DEFAULT_TEAM_PRICE, MAX_SALARY_CAP, MIN_SALARY_CAP, minimumSalaryCap, pricingYearForLeague } from "../lib/pricing";
 import type { MinimumCapParams } from "../lib/pricing";
 import { syncAndScoreLeague } from "../lib/scores";
-import { DEFAULT_TEAM_PRICE } from "../lib/statbotics";
 import { syncEventTeams } from "../lib/sync";
 import { waitLabel } from "../lib/throttle";
 
@@ -174,7 +173,7 @@ async function salaryCapObjection(
   return `Minimum salary cap here is $${minimum.minimumCap}.`;
 }
 
-leagueRoutes.post("/", requireVerifiedEmail, async (c) => {
+leagueRoutes.post("/", async (c) => {
   const user = c.get("user");
   const body = await c.req.json<Record<string, unknown>>();
   const name = String(body.name ?? "").trim();
@@ -294,7 +293,7 @@ leagueRoutes.get("/", async (c) => {
   });
 });
 
-leagueRoutes.post("/join", requireVerifiedEmail, async (c) => {
+leagueRoutes.post("/join", async (c) => {
   const user = c.get("user");
   const body = await c.req.json<{ inviteCode?: string }>();
   const code = (body.inviteCode ?? "").trim().toUpperCase();
@@ -787,9 +786,9 @@ leagueRoutes.get("/:id/pool", async (c) => {
   const user = c.get("user");
   const search = c.req.query("search")?.trim() ?? "";
   const limit = Math.min(Number.parseInt(c.req.query("limit") ?? "60", 10) || 60, 200);
-  const sort = c.req.query("sort") ?? "epa";
+  const sort = c.req.query("sort") ?? "xp";
   // Sorting and the price ceiling have to be applied in SQL, not to the page the client
-  // already has: a season pool is 3000+ teams, so filtering 80 rows that were chosen by EPA
+  // already has: a season pool is 3000+ teams, so filtering 80 rows that were chosen by xP
   // would answer "the cheapest of the best" rather than "the cheapest".
   const rawMaxPrice = c.req.query("maxPrice");
   const maxPrice = rawMaxPrice === undefined ? null : Number(rawMaxPrice);
@@ -827,13 +826,13 @@ leagueRoutes.get("/:id/pool", async (c) => {
   // Whitelisted rather than interpolated: this lands in the SQL string itself.
   const orderBy =
     {
-      priceAsc: "price ASC, COALESCE(p.epa, -1e9) DESC",
-      priceDesc: "price DESC, COALESCE(p.epa, -1e9) DESC",
+      priceAsc: "price ASC, COALESCE(p.xp, -1e9) DESC",
+      priceDesc: "price DESC, COALESCE(p.xp, -1e9) DESC",
       number: "t.team_number ASC",
-    }[sort] ?? "COALESCE(p.epa, -1e9) DESC, t.team_number";
+    }[sort] ?? "COALESCE(p.xp, -1e9) DESC, t.team_number";
 
   const { results } = await c.env.DB.prepare(
-    `SELECT t.team_key, t.team_number, t.nickname, COALESCE(p.price, ?) AS price, p.epa
+    `SELECT t.team_key, t.team_number, t.nickname, COALESCE(p.price, ?) AS price, p.xp
      FROM teams t
      LEFT JOIN team_prices p ON p.team_key = t.team_key AND p.season_year = ?
      WHERE t.team_key NOT IN (SELECT team_key FROM draft_picks WHERE league_id = ?)
@@ -847,7 +846,7 @@ leagueRoutes.get("/:id/pool", async (c) => {
       team_number: number;
       nickname: string | null;
       price: number;
-      epa: number | null;
+      xp: number | null;
     }>();
 
   return c.json({
@@ -856,7 +855,7 @@ leagueRoutes.get("/:id/pool", async (c) => {
       teamNumber: row.team_number,
       nickname: row.nickname,
       price: row.price,
-      epa: row.epa,
+      xp: row.xp,
     })),
   });
 });
@@ -1061,7 +1060,7 @@ async function readQueue(db: D1Database, league: LeagueRow, userId: string) {
 
   const { results } = await db
     .prepare(
-      `SELECT t.team_key, t.team_number, t.nickname, COALESCE(p.price, ?) AS price, p.epa
+      `SELECT t.team_key, t.team_number, t.nickname, COALESCE(p.price, ?) AS price, p.xp
        FROM draft_queues q
        JOIN teams t ON t.team_key = q.team_key
        LEFT JOIN team_prices p ON p.team_key = q.team_key AND p.season_year = ?
@@ -1076,7 +1075,7 @@ async function readQueue(db: D1Database, league: LeagueRow, userId: string) {
       team_number: number;
       nickname: string | null;
       price: number;
-      epa: number | null;
+      xp: number | null;
     }>();
 
   return results.map((row) => ({
@@ -1084,7 +1083,7 @@ async function readQueue(db: D1Database, league: LeagueRow, userId: string) {
     teamNumber: row.team_number,
     nickname: row.nickname,
     price: row.price,
-    epa: row.epa,
+    xp: row.xp,
   }));
 }
 

@@ -5,7 +5,7 @@ export interface QueueTeam {
   teamNumber: number;
   nickname: string | null;
   price: number;
-  epa: number | null;
+  xp: number | null;
 }
 
 interface Props {

@@ -62,12 +62,12 @@ export function Teams() {
     }
   }
 
-  /** Re-runs the Statbotics pricing job. Takes a while — it pages through the whole
-   * season's EPA — so this can run long enough to be worth a distinct "in progress"
+  /** Re-runs the Match13 pricing job. Takes a while — it pages through the whole
+   * season's xP — so this can run long enough to be worth a distinct "in progress"
    * message rather than just reusing the team-sync spinner.
    *
-   * Defaults to last year's final EPA (the normal case). Leagues tied to an Offseason
-   * event (Chezy Champs, IRI, etc.) price from the *current* season's EPA instead — once
+   * Defaults to last year's final xP (the normal case). Leagues tied to an Offseason
+   * event (Chezy Champs, IRI, etc.) price from the *current* season's xP instead — once
    * that season has concluded, override the year field with it to (re)price those pools. */
   async function priceTeams() {
     setPricing(true);
@@ -75,10 +75,10 @@ export function Teams() {
     setPriceMessage("");
     try {
       const path = priceYear.trim() ? `/admin/price-teams?year=${encodeURIComponent(priceYear.trim())}` : "/admin/price-teams";
-      const result = await api.post<{ priced: number; epaYear: number }>(path);
+      const result = await api.post<{ priced: number; xpYear: number }>(path);
       const data = await api.get<{ teams: OwnedTeam[] }>(teamsQuery);
       setTeams(data.teams);
-      setPriceMessage(`Priced ${result.priced} teams from ${result.epaYear} Statbotics EPA.`);
+      setPriceMessage(`Priced ${result.priced} teams from ${result.xpYear} Match13 xP.`);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Pricing failed");
     } finally {
@@ -124,7 +124,7 @@ export function Teams() {
               type="number"
               value={priceYear}
               onChange={(event) => setPriceYear(event.target.value)}
-              placeholder="EPA year"
+              placeholder="xP year"
               title="Defaults to last season. Override with the current season year to price leagues tied to an Offseason event (Chezy Champs, IRI, etc.) once that season has concluded."
               className="w-24 rounded-md border border-edge bg-surface px-2 py-2 text-sm outline-none focus:border-sky-500"
             />
@@ -134,7 +134,7 @@ export function Teams() {
               disabled={pricing}
               className="rounded-md border border-edge bg-surface px-3 py-2 text-sm hover:border-sky-600 hover:bg-cream disabled:opacity-50"
             >
-              {pricing ? "Pricing…" : "Re-price from Statbotics"}
+              {pricing ? "Pricing…" : "Re-price from Match13"}
             </button>
           </>
         )}
@@ -142,8 +142,8 @@ export function Teams() {
 
       {user?.isAdmin && (
         <p className="-mt-4 mb-4 text-xs text-slate-500">
-          EPA year defaults to last season. Leagues tied to an Offseason event (Chezy Champs, IRI, etc.) price
-          from the current season's EPA instead — enter it once that season has concluded to (re)price those
+          xP year defaults to last season. Leagues tied to an Offseason event (Chezy Champs, IRI, etc.) price
+          from the current season's xP instead — enter it once that season has concluded to (re)price those
           pools.
         </p>
       )}

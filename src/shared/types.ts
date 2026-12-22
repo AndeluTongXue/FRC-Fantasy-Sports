@@ -5,7 +5,7 @@ export interface User {
   id: string;
   email: string;
   displayName: string;
-  /** Gates `/api/admin/*` (the TBA/Statbotics sync jobs). Granted in D1, not in the app. */
+  /** Gates `/api/admin/*` (the TBA/Match13 sync jobs). Granted in D1, not in the app. */
   isAdmin: boolean;
   /** False until the confirmation link is clicked. Creating and joining leagues is gated
    * on it; everything else works either way. */
@@ -25,7 +25,7 @@ export interface Team {
 
 export interface PricedTeam extends Team {
   price: number;
-  epa: number | null;
+  xp: number | null;
 }
 
 export interface FrcEvent {

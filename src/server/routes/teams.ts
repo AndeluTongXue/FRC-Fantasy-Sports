@@ -15,7 +15,7 @@ interface TeamRow {
   country: string | null;
   rookie_year: number | null;
   price: number | null;
-  epa: number | null;
+  xp: number | null;
 }
 
 function toTeam(row: TeamRow) {
@@ -29,7 +29,7 @@ function toTeam(row: TeamRow) {
     country: row.country,
     rookieYear: row.rookie_year,
     price: row.price,
-    epa: row.epa,
+    xp: row.xp,
   };
 }
 
@@ -50,7 +50,7 @@ teamRoutes.get("/", authForOwnerLookup, async (c) => {
   const offset = Math.max(Number.parseInt(c.req.query("offset") ?? "0", 10) || 0, 0);
   const year = seasonYear(c.env);
   // Browsing one event's teams uses that event's pricing year (current year if it's an
-  // Offseason event, since that season's EPA is final by then); otherwise last year's.
+  // Offseason event, since that season's xP is final by then); otherwise last year's.
   const pricingYear = eventKey
     ? await pricingYearForLeague(c.env.DB, { league_type: "single_event", event_key: eventKey, season_year: year })
     : year - 1;
@@ -94,7 +94,7 @@ teamRoutes.get("/", authForOwnerLookup, async (c) => {
 
   const { results } = await c.env.DB.prepare(
     `SELECT t.team_key, t.team_number, t.nickname, t.name, t.city, t.state_prov, t.country, t.rookie_year,
-            p.price, p.epa
+            p.price, p.xp
      FROM teams t
      LEFT JOIN team_prices p ON p.team_key = t.team_key AND p.season_year = ?
      ${where}
@@ -115,7 +115,7 @@ teamRoutes.get("/:teamKey", async (c) => {
   const pricingYear = seasonYear(c.env) - 1;
   const row = await c.env.DB.prepare(
     `SELECT t.team_key, t.team_number, t.nickname, t.name, t.city, t.state_prov, t.country, t.rookie_year,
-            p.price, p.epa
+            p.price, p.xp
      FROM teams t
      LEFT JOIN team_prices p ON p.team_key = t.team_key AND p.season_year = ?
      WHERE t.team_key = ?`,

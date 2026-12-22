@@ -2,8 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import type { DraftClientMessage, DraftServerMessage, DraftState } from "../../shared/types";
 import { CLOCK_EXTENSION_SECONDS, pickOwner } from "../../shared/types";
 import type { Env } from "../lib/env";
-import { pricingYearForLeague } from "../lib/pricing";
-import { DEFAULT_TEAM_PRICE } from "../lib/statbotics";
+import { DEFAULT_TEAM_PRICE, pricingYearForLeague } from "../lib/pricing";
 
 interface LeagueConfig {
   id: string;
@@ -130,7 +129,7 @@ export class DraftRoom extends DurableObject<Env> {
     const maxSpend = budget - (await this.reserveCost(league, onClock, slotsAfterPick));
 
     // The manager's own queue comes first; `bestAvailable` is the fallback for anyone who
-    // never set one, and picking the highest-EPA affordable team is a guess at what they
+    // never set one, and picking the highest-xP affordable team is a guess at what they
     // wanted rather than a statement of it.
     const queued = await this.queuedPick(league, onClock, maxSpend);
     const best = queued ?? (await this.bestAvailable(league, maxSpend));
@@ -436,7 +435,7 @@ export class DraftRoom extends DurableObject<Env> {
        FROM teams t
        LEFT JOIN team_prices p ON p.team_key = t.team_key AND p.season_year = ?
        WHERE ${pool.clause} AND ${taken.clause} AND COALESCE(p.price, ?) <= ?
-       ORDER BY COALESCE(p.epa, -1e9) DESC, price DESC
+       ORDER BY COALESCE(p.xp, -1e9) DESC, price DESC
        LIMIT 1`,
     )
       .bind(

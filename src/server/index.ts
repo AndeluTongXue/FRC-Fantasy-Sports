@@ -28,6 +28,7 @@ app.notFound((c) => c.json({ error: "Not found" }, 404));
 
 app.onError((error, c) => {
   if (error instanceof TbaError) {
+    console.error("TBA request failed", error.status, error.path);
     const message =
       error.status === 404 ? "The Blue Alliance has no data for that key" : "The Blue Alliance request failed";
     return c.json({ error: message }, error.status === 404 ? 404 : 502);

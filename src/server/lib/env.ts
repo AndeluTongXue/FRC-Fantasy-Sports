@@ -8,6 +8,9 @@ export interface Env {
   SEASON_YEAR: string;
   /** Secret: set via `wrangler secret put TBA_API_KEY` (or .dev.vars locally). */
   TBA_API_KEY: string;
+  /** Secret: set via `wrangler secret put MATCH13_API_KEY`. Keys are created on an account
+   * at match13.com; unset means the pricing job refuses to run. */
+  MATCH13_API_KEY?: string;
   /** Secret: set via `wrangler secret put RESEND_API_KEY`. Unset means account email is
    * captured in D1 instead of sent — fine locally, broken in production. */
   RESEND_API_KEY?: string;

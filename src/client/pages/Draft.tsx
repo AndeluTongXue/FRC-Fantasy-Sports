@@ -43,7 +43,7 @@ export function Draft() {
   const [queue, setQueue] = useState<QueueTeam[]>([]);
   const [queueError, setQueueError] = useState("");
   const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<"epa" | "priceAsc" | "priceDesc" | "number">("epa");
+  const [sort, setSort] = useState<"xp" | "priceAsc" | "priceDesc" | "number">("xp");
   const [affordableOnly, setAffordableOnly] = useState(false);
   const [hideQueued, setHideQueued] = useState(false);
   const remaining = useCountdown(state?.deadline ?? null);
@@ -322,7 +322,7 @@ export function Draft() {
                 onChange={(event) => setSort(event.target.value as typeof sort)}
                 className="rounded-md border border-edge bg-surface px-2 py-1 text-sm outline-none focus:border-sky-500"
               >
-                <option value="epa">Best EPA</option>
+                <option value="xp">Best xP</option>
                 <option value="priceAsc">Cheapest first</option>
                 <option value="priceDesc">Most expensive first</option>
                 <option value="number">Team number</option>
@@ -368,7 +368,7 @@ export function Draft() {
                       <td className="px-3 py-2 font-mono font-semibold text-sky-600">{team.teamNumber}</td>
                       <td className="px-3 py-2">{team.nickname}</td>
                       <td className="px-3 py-2 text-right font-mono text-slate-600">
-                        {team.epa === null ? "—" : team.epa.toFixed(0)}
+                        {team.xp === null ? "—" : team.xp.toFixed(0)}
                       </td>
                       <td className="px-3 py-2 text-right font-mono">${team.price}</td>
                       <td className="px-3 py-2 text-right">

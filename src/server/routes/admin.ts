@@ -2,12 +2,12 @@ import { Hono } from "hono";
 import type { AppContext } from "../lib/context";
 import { requireAdmin, requireAuth } from "../lib/context";
 import { seasonYear } from "../lib/env";
-import { priceTeamsFromStatbotics } from "../lib/statbotics";
+import { priceTeamsFromMatch13 } from "../lib/match13";
 import { syncEventResults, syncEventTeams, syncEvents, syncTeams } from "../lib/sync";
 
 export const adminRoutes = new Hono<AppContext>();
 
-// Every route here spends TBA/Statbotics quota, so all of them are admin-only.
+// Every route here spends TBA/Match13 quota, so all of them are admin-only.
 adminRoutes.use("*", requireAuth, requireAdmin);
 
 adminRoutes.post("/sync/teams", async (c) => {
@@ -21,14 +21,17 @@ adminRoutes.post("/sync/events", async (c) => {
 });
 
 /**
- * `year` here is the literal Statbotics EPA year to cache, not a "target season" — it
- * defaults to last year (the normal preseason-pricing case for in-season leagues). Pass
- * `?year=<current season>` once that season has concluded, to price offseason-event
- * leagues (Chezy Champs, IRI, etc.) from that season's own final EPA instead.
+ * `year` here is the literal Match13 xP year to cache, not a "target season" — it defaults
+ * to last year (the normal preseason-pricing case for in-season leagues). Pass
+ * `?year=<current season>` once that season has concluded, to price offseason-event leagues
+ * (Chezy Champs, IRI, etc.) from that season's own final xP instead.
  */
 adminRoutes.post("/price-teams", async (c) => {
+  if (!c.env.MATCH13_API_KEY) {
+    return c.json({ error: "MATCH13_API_KEY is not set — add a Match13 API key to the worker secrets" }, 500);
+  }
   const year = Number.parseInt(c.req.query("year") ?? "", 10) || seasonYear(c.env) - 1;
-  return c.json(await priceTeamsFromStatbotics(c.env, year));
+  return c.json(await priceTeamsFromMatch13(c.env, year));
 });
 
 adminRoutes.post("/sync/event/:eventKey", async (c) => {
